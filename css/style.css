@@ -1,0 +1,227 @@
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: 'Arial', sans-serif;
+    background-color: #121212;
+    color: #ffffff;
+    overflow: hidden;
+    height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+#game-container {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    display: none;
+}
+
+#game-world {
+    width: 100%;
+    height: 100%;
+    position: absolute;
+    top: 0;
+    left: 0;
+}
+
+#game-ui {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 10;
+}
+
+#energy-bar-container {
+    position: absolute;
+    bottom: 20px;
+    left: 20px;
+    width: 200px;
+    height: 20px;
+    background-color: rgba(0, 0, 0, 0.5);
+    border: 2px solid #333;
+    border-radius: 10px;
+    overflow: hidden;
+}
+
+#energy-bar {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #4a00e0, #8e2de2);
+    transition: width 0.3s;
+}
+
+#resource-counter {
+    position: absolute;
+    bottom: 50px;
+    left: 20px;
+    background-color: rgba(0, 0, 0, 0.5);
+    padding: 5px 10px;
+    border-radius: 5px;
+    font-size: 16px;
+}
+
+#team-info {
+    position: absolute;
+    top: 20px;
+    left: 0;
+    width: 100%;
+    display: flex;
+    justify-content: center;
+    gap: 40px;
+    font-size: 24px;
+    font-weight: bold;
+}
+
+#red-team-score {
+    color: #ff5252;
+}
+
+#blue-team-score {
+    color: #4fc3f7;
+}
+
+#game-message {
+    position: absolute;
+    top: 70px;
+    left: 0;
+    width: 100%;
+    text-align: center;
+    font-size: 18px;
+    color: #fff;
+    text-shadow: 0 0 5px rgba(0, 0, 0, 0.8);
+    opacity: 0;
+    transition: opacity 0.3s;
+}
+
+#ability-buttons {
+    position: absolute;
+    bottom: 20px;
+    right: 20px;
+    display: flex;
+    gap: 10px;
+    pointer-events: auto;
+}
+
+#ability-buttons button {
+    background-color: rgba(60, 60, 60, 0.7);
+    color: white;
+    border: 2px solid #555;
+    border-radius: 5px;
+    padding: 8px 15px;
+    font-size: 14px;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+#ability-buttons button:hover:not(:disabled) {
+    background-color: rgba(80, 80, 80, 0.8);
+    border-color: #777;
+}
+
+#ability-buttons button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.screen {
+    background-color: rgba(20, 20, 30, 0.95);
+    border-radius: 10px;
+    padding: 30px;
+    width: 500px;
+    text-align: center;
+    box-shadow: 0 0 20px rgba(0, 0, 0, 0.5);
+}
+
+.screen h1 {
+    color: #8e2de2;
+    margin-bottom: 30px;
+    font-size: 36px;
+    text-shadow: 0 0 5px rgba(138, 43, 226, 0.5);
+}
+
+#lobby {
+    display: block;
+}
+
+#game-over {
+    display: none;
+}
+
+#player-list {
+    margin: 20px 0;
+    max-height: 200px;
+    overflow-y: auto;
+    background-color: rgba(40, 40, 50, 0.5);
+    border-radius: 5px;
+    padding: 10px;
+}
+
+.team-selection {
+    display: flex;
+    justify-content: center;
+    gap: 20px;
+    margin-bottom: 30px;
+}
+
+.team-button {
+    padding: 10px 20px;
+    border: none;
+    border-radius: 5px;
+    cursor: pointer;
+    font-weight: bold;
+    transition: all 0.2s;
+}
+
+#join-red {
+    background-color: #ff5252;
+    color: white;
+}
+
+#join-blue {
+    background-color: #4fc3f7;
+    color: white;
+}
+
+.team-button:hover {
+    transform: scale(1.05);
+    box-shadow: 0 0 10px rgba(255, 255, 255, 0.3);
+}
+
+.primary-button {
+    background: linear-gradient(90deg, #4a00e0, #8e2de2);
+    color: white;
+    border: none;
+    padding: 12px 25px;
+    font-size: 18px;
+    border-radius: 5px;
+    cursor: pointer;
+    transition: all 0.3s;
+}
+
+.primary-button:hover {
+    transform: scale(1.05);
+    box-shadow: 0 0 15px rgba(138, 43, 226, 0.5);
+}
+
+#winner-display {
+    font-size: 24px;
+    margin-bottom: 20px;
+}
+
+#player-stats {
+    margin: 20px 0;
+    text-align: left;
+    max-height: 200px;
+    overflow-y: auto;
+    background-color: rgba(40, 40, 50, 0.5);
+    border-radius: 5px;
+    padding: 10px;
+}
+
