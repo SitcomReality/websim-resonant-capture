@@ -19,32 +19,46 @@ class App {
         this.setupEventListeners();
         
         // Update player list when presence changes
+        console.log("APP: Subscribing to presence updates...");
         this.network.subscribePresence(this.updateLobby.bind(this));
         
         // Handle room state changes
+        console.log("APP: Subscribing to room state updates...");
         this.network.subscribeRoomState(this.handleRoomStateChange.bind(this));
         
         // Setup message handlers
         this.network.onmessage = this.handleMessage.bind(this);
+        
+        // Initial lobby update
+        this.updateLobby();
     }
     
     setupEventListeners() {
         // Team selection
         document.getElementById('join-red').addEventListener('click', () => {
+            console.log("APP: Clicked Join Red");
             this.network.updatePresence({ team: 'red' });
         });
         
         document.getElementById('join-blue').addEventListener('click', () => {
+            console.log("APP: Clicked Join Blue");
             this.network.updatePresence({ team: 'blue' });
         });
         
         // Start game button
         document.getElementById('start-game').addEventListener('click', () => {
+            console.log("APP: Clicked Start Game");
+            // Check if button is actually disabled first (visual check)
+            if (document.getElementById('start-game').disabled) {
+                 console.warn("APP: Start game button clicked while disabled.");
+                 return;
+            }
             this.network.updateRoomState({ gameState: 'starting', startTime: Date.now() + 3000 });
         });
         
         // Return to lobby button
         document.getElementById('return-lobby').addEventListener('click', () => {
+            console.log("APP: Clicked Return to Lobby");
             this.ui.showLobby();
             this.network.updateRoomState({ gameState: 'lobby' });
             if (this.game) {
@@ -55,6 +69,9 @@ class App {
     }
     
     updateLobby() {
+        console.log("APP: updateLobby called.");
+        console.log("APP: Current presence:", JSON.parse(JSON.stringify(this.network.presence))); // Log presence state
+        
         const playerListEl = document.getElementById('player-list');
         playerListEl.innerHTML = '';
         
@@ -62,22 +79,39 @@ class App {
         const blueTeam = [];
         const spectators = [];
         
+        // Ensure peers and presence are available
+        if (!this.network.peers || !this.network.presence) {
+             console.warn("APP: updateLobby - Peers or Presence not yet available.");
+             return;
+        }
+        
         Object.values(this.network.peers).forEach(peer => {
-            const presence = this.network.presence[peer.id] || {};
+            const presence = this.network.presence[peer.id];
+            // Check if presence exists for the peer
+            if (!presence) {
+                 console.warn(`APP: updateLobby - No presence found for peer ${peer.id} (${peer.username}). Assuming spectator.`);
+                 spectators.push(peer);
+                 return;
+            }
+            
             if (presence.team === 'red') {
                 redTeam.push(peer);
             } else if (presence.team === 'blue') {
                 blueTeam.push(peer);
             } else {
+                // Includes null or undefined teams
                 spectators.push(peer);
             }
         });
+        
+        console.log("APP: updateLobby - Teams:", { red: redTeam.length, blue: blueTeam.length, spectators: spectators.length });
+        
         
         const createPlayerList = (players, teamName) => {
             if (players.length === 0) return '';
             
             const teamColor = teamName === 'Red' ? '#ff5252' : teamName === 'Blue' ? '#4fc3f7' : '#aaa';
-            let html = `<div style="color: ${teamColor}; font-weight: bold; margin-top: 10px;">${teamName} Team:</div>`;
+            let html = `<div style="color: ${teamColor}; font-weight: bold; margin-top: 10px;">${teamName} Team (${players.length}):</div>`; // Add count
             
             players.forEach(player => {
                 html += `<div>${player.username}</div>`;
@@ -91,18 +125,27 @@ class App {
         playerListEl.innerHTML += createPlayerList(spectators, 'Spectators');
         
         // Enable start button if we have at least one player on each team
-        document.getElementById('start-game').disabled = redTeam.length === 0 || blueTeam.length === 0;
+        const startGameButton = document.getElementById('start-game');
+        const shouldBeDisabled = redTeam.length === 0 || blueTeam.length === 0;
+        startGameButton.disabled = shouldBeDisabled;
+        console.log(`APP: updateLobby - Start button disabled: ${shouldBeDisabled} (Red: ${redTeam.length}, Blue: ${blueTeam.length})`);
     }
     
     handleRoomStateChange() {
-        const gameState = this.network.roomState.gameState || 'lobby';
+        console.log("APP: handleRoomStateChange called.");
+        console.log("APP: Current roomState:", JSON.parse(JSON.stringify(this.network.roomState))); // Log room state
+        
+        const gameState = this.network.roomState?.gameState || 'lobby'; // Use optional chaining
+        console.log(`APP: handleRoomStateChange - Current gameState: ${gameState}`);
         
         switch (gameState) {
             case 'lobby':
-                this.ui.showLobby();
-                if (this.game) {
-                    this.game.destroy();
-                    this.game = null;
+                if (this.ui.currentScreen !== 'lobby') { // Prevent unnecessary UI changes
+                    this.ui.showLobby();
+                    if (this.game) {
+                        this.game.destroy();
+                        this.game = null;
+                    }
                 }
                 break;
                 
@@ -113,35 +156,70 @@ class App {
             case 'active':
                 if (!this.game) {
                     this.startGame();
+                } else {
+                     // If game exists but we somehow got back to 'active', maybe resume?
+                     console.log("APP: handleRoomStateChange - Game already exists in 'active' state.");
+                     if (!this.game.gameRunning) this.game.resume();
                 }
                 break;
                 
             case 'ended':
                 this.handleGameEnded();
                 break;
+                
+            default:
+                 console.warn(`APP: handleRoomStateChange - Unknown gameState: ${gameState}`);
+                 break; // Handle unknown state gracefully
         }
     }
     
     handleGameStarting() {
         const startTime = this.network.roomState.startTime;
+        if (!startTime) {
+             console.error("APP: handleGameStarting - startTime not found in roomState!");
+             // Force back to lobby?
+             this.network.updateRoomState({ gameState: 'lobby' });
+             return;
+        }
+        
         const now = Date.now();
-        const timeLeft = Math.max(0, Math.floor((startTime - now) / 1000));
+        const timeLeft = Math.max(0, Math.ceil((startTime - now) / 1000)); // Use ceil for better countdown display
+        
+        if (this.ui.currentScreen !== 'game') { // Ensure game UI is shown
+            this.ui.showGame();
+             if (this.game) { // If coming from game over, ensure game object is cleared
+                this.game.destroy();
+                this.game = null;
+            }
+        }
         
         if (timeLeft > 0) {
             this.ui.showGameMessage(`Game starting in ${timeLeft}...`);
-            setTimeout(() => this.handleGameStarting(), 1000);
+            // Use requestAnimationFrame or a more robust timer if needed, but setTimeout is fine for now
+            setTimeout(() => {
+                // Check if state is still 'starting' before recursing
+                if(this.network.roomState?.gameState === 'starting') {
+                    this.handleGameStarting();
+                }
+            }, 1000);
         } else {
-            this.network.updateRoomState({ 
-                gameState: 'active', 
-                startTime: Date.now(),
-                redScore: 0,
-                blueScore: 0
-            });
+            // Check if we are the ones to transition state (avoid race conditions if possible)
+            // Ideally, only one client (host?) should do this, but for now, any client can
+             if (this.network.roomState?.gameState === 'starting') {
+                 console.log("APP: handleGameStarting - Time up, transitioning to 'active'.");
+                 this.network.updateRoomState({
+                     gameState: 'active',
+                     // startTime: Date.now(), // Keep original start time or update? Let's keep original for now.
+                     redScore: 0,
+                     blueScore: 0
+                 });
+             }
         }
     }
     
     startGame() {
-        this.ui.showGame();
+        console.log("APP: startGame called.");
+        this.ui.showGame(); // Ensure game screen is visible
         
         // Create new game instance
         this.game = new Game(this.network);
@@ -151,7 +229,8 @@ class App {
     }
     
     handleGameEnded() {
-        if (this.game) {
+        console.log("APP: handleGameEnded called.");
+        if (this.game && this.game.gameRunning) { // Check if game is actually running before pausing
             this.game.pause();
         }
         
@@ -178,10 +257,11 @@ class App {
         
         Object.values(this.network.peers).forEach(peer => {
             const presence = this.network.presence[peer.id] || {};
+            const stats = presence.stats || {}; // Ensure stats object exists
             if (presence.team === 'red') {
-                redTeam.push({ ...peer, stats: presence.stats || {} });
+                redTeam.push({ ...peer, stats: stats });
             } else if (presence.team === 'blue') {
-                blueTeam.push({ ...peer, stats: presence.stats || {} });
+                blueTeam.push({ ...peer, stats: stats });
             }
         });
         
@@ -215,27 +295,60 @@ class App {
     
     handleMessage(event) {
         const data = event.data;
+        // console.log("APP: Received message:", data); // Optional: Log all messages
         
         switch (data.type) {
             case 'gameEvent':
                 if (this.game) {
                     this.game.handleGameEvent(data);
+                } else {
+                     console.warn("APP: Received gameEvent but game is not active.", data);
                 }
                 break;
                 
             case 'connected':
-                console.log(`Player connected: ${data.username} (${data.clientId})`);
+                console.log(`APP: Player connected: ${data.username} (${data.clientId})`);
+                this.updateLobby(); // Update lobby when someone connects
                 break;
                 
             case 'disconnected':
-                console.log(`Player disconnected: ${data.username} (${data.clientId})`);
+                console.log(`APP: Player disconnected: ${data.username} (${data.clientId})`);
+                this.updateLobby(); // Update lobby when someone disconnects
+                 // Also need to handle if they were carrying an egg
+                 if (this.game && this.network.roomState.gameState === 'active') {
+                     // Check if the disconnected player was carrying an egg
+                     ['red', 'blue'].forEach(team => {
+                         const eggStateKey = `${team}EggState`;
+                         const eggState = this.network.roomState[eggStateKey];
+                         if (eggState?.carried && eggState.carriedBy === data.clientId) {
+                             console.log(`APP: Player ${data.username} disconnected while carrying ${team} egg. Resetting egg.`);
+                             // Reset egg state (needs map data)
+                             const eggBasePos = team === 'red' ? this.game.map.getRedEggPosition() : this.game.map.getBlueEggPosition();
+                              this.network.updateRoomState({
+                                 [eggStateKey]: {
+                                     position: eggBasePos,
+                                     carried: false,
+                                     carriedBy: null,
+                                     dropTime: null
+                                 }
+                             });
+                         }
+                     });
+                 }
                 break;
+                
+             // Add default case for unhandled messages
+             default:
+                  if (!['presenceUpdate', 'roomStateUpdate'].includes(data.type)) { // Ignore internal sync messages
+                     console.log("APP: Received unhandled message type:", data.type, data);
+                  }
+                 break;
         }
     }
 }
 
 // Initialize the application when the DOM is loaded
 document.addEventListener('DOMContentLoaded', () => {
+    console.log("APP: DOMContentLoaded, initializing App.");
     window.app = new App();
 });
-
