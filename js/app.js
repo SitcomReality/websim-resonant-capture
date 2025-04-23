@@ -149,7 +149,7 @@ class App {
         const startGameButton = document.getElementById('start-game');
         // Also check if the game isn't already starting/active from roomState
         const currentGameState = this.network.roomState?.gameState || 'lobby';
-        const canStart = redTeam.length > 0 && blueTeam.length > 0 && currentGameState === 'lobby';
+        const canStart = (redTeam.length > 0 || blueTeam.length > 0) && currentGameState === 'lobby';
         startGameButton.disabled = !canStart;
         console.log(`APP: updateLobby - Start button enabled: ${canStart} (Red: ${redTeam.length}, Blue: ${blueTeam.length}, State: ${currentGameState})`);
     }
